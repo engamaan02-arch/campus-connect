@@ -1,3 +1,4 @@
-`Flask
+Flask
 supabase
 python-dotenv
+gunicorn
