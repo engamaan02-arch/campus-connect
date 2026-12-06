@@ -1,4 +1,4 @@
-export const API_BASE = (import.meta.env.VITE_API_BASE || 'https://campus-connect-3-6g2j.onrender.com').replace(/\/$/, '');
+export const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 
 async function request(path, { userId, ...options } = {}) {
   const headers = new Headers(options.headers || {});
