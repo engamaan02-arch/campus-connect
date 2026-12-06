@@ -100,6 +100,23 @@ def create_registration():
         return failure
 
     try:
+        # The demo UI accepts a user UUID directly and has no sign-in/profile
+        # flow. Create a minimal local profile so registrations satisfy the
+        # registrations.user_id foreign key. Keep existing profile data intact.
+        user_response = (
+            client.table("users")
+            .select("id")
+            .eq("id", user_id)
+            .limit(1)
+            .execute()
+        )
+        if not user_response.data:
+            client.table("users").insert({
+                "id": user_id,
+                "email": f"student+{user_id}@campus-connect.local",
+                "role": "student",
+            }).execute()
+
         # Return an existing registration as 409 (unique user/event registration).
         existing = (
             client.table("registrations")

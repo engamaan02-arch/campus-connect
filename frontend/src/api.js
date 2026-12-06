@@ -18,7 +18,7 @@ async function request(path, { userId, ...options } = {}) {
   let data;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!response.ok) {
-    const error = new Error(data?.detail || data?.message || (typeof data === 'string' ? data : `Request failed (${response.status})`));
+    const error = new Error(data?.error || data?.detail || data?.message || (typeof data === 'string' ? data : `Request failed (${response.status})`));
     error.status = response.status;
     error.data = data;
     throw error;

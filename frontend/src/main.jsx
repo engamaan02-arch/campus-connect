@@ -32,12 +32,13 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [apiIssue, setApiIssue] = useState(false);
   const [notice, setNotice] = useState('');
 
   const loadEvents = useCallback(async () => {
     setLoading(true); setError('');
-    try { setEvents(rows(await api.events())); }
-    catch (e) { setError(`${e.message}. Check that the Render service is awake and allows browser requests.`); }
+    try { setEvents(rows(await api.events())); setApiIssue(false); }
+    catch (e) { setApiIssue(true); setError(`${e.message}. Check that the Render service is awake and allows browser requests.`); }
     finally { setLoading(false); }
   }, []);
   const loadRegistrations = useCallback(async (id) => {
@@ -98,7 +99,7 @@ function App() {
         </nav>
         <div className="host-card"><small>Host on campus</small><p>Explore events and check attendee lists.</p><button className="button secondary" onClick={() => setView('organizer')}>{icon('groups')} Organizer Studio</button></div>
       </div>
-      <div className="connection"><span className={error ? 'green-dot offline' : 'green-dot'}/><b>{error ? 'API connection issue' : 'Campus API'}</b><code>{currentViewLabel}</code><small>Role context: {role}</small></div>
+      <div className="connection"><span className={apiIssue ? 'green-dot offline' : 'green-dot'}/><b>{apiIssue ? 'API connection issue' : 'Campus API'}</b><code>{currentViewLabel}</code><small>Role context: {role}</small></div>
     </aside>
     <section className="workspace">
       <header className="topbar"><label className="search">{icon('search')}<input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search campus events…" aria-label="Search events"/>{query && <button onClick={() => setQuery('')} aria-label="Clear search">×</button>}</label>
