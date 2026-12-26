@@ -62,7 +62,60 @@ def list_events():
         query = query.eq("status", status)
     try:
         response = query.execute()
+        counts_response = client.table("registrations").select("event_id").execute()
+        counts = {}
+        for registration in counts_response.data or []:
+            event_id = registration.get("event_id")
+            counts[event_id] = counts.get(event_id, 0) + 1
+        events = [{**event, "registration_count": counts.get(event.get("id"), 0)} for event in (response.data or [])]
+        return jsonify(events), 200
+    except APIError as error:
+        return db_error(error)
+
+
+@app.get("/api/users")
+def list_users():
+    client, failure = database()
+    if failure:
+        return failure
+    try:
+        response = client.table("users").select("id, email, role").order("email").execute()
         return jsonify(response.data), 200
+    except APIError as error:
+        return db_error(error)
+
+
+@app.post("/api/events")
+def create_event():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(error="Request body must be a JSON object"), 400
+    title = str(payload.get("title", "")).strip()
+    organizer_id = payload.get("organizer_id")
+    try:
+        capacity = int(payload.get("capacity", 0))
+    except (TypeError, ValueError):
+        return jsonify(error="capacity must be a number"), 400
+    status = str(payload.get("status", "open")).lower()
+    if not title:
+        return jsonify(error="title is required"), 400
+    if not valid_uuid(organizer_id):
+        return jsonify(error="organizer_id must be a valid UUID"), 400
+    if capacity < 1:
+        return jsonify(error="capacity must be at least 1"), 400
+    if status not in ("open", "draft"):
+        return jsonify(error="status must be open or draft"), 400
+    client, failure = database()
+    if failure:
+        return failure
+    try:
+        response = client.table("events").insert({
+            "title": title,
+            "capacity": capacity,
+            "status": status,
+            "organizer_id": organizer_id,
+        }).execute()
+        return jsonify(response.data[0]), 201
     except APIError as error:
         return db_error(error)
 
@@ -196,12 +249,17 @@ def event_registrations(event_id: str):
     client, failure = database()
     if failure:
         return failure
+    active_user_id = request.args.get("user_id")
+    if not valid_uuid(active_user_id):
+        return jsonify(error="Provide a valid user_id query parameter"), 400
     try:
         event_response = (
-            client.table("events").select("id").eq("id", event_id).maybe_single().execute()
+            client.table("events").select("id, organizer_id").eq("id", event_id).maybe_single().execute()
         )
         if event_response.data is None:
             return jsonify(error="Event not found"), 404
+        if event_response.data.get("organizer_id") != active_user_id:
+            return jsonify(error="Only the event organizer can view this roster"), 403
         response = (
             client.table("registrations")
             .select("*, users(id, email, role)")
@@ -216,8 +274,10 @@ def event_registrations(event_id: str):
 @app.get("/")
 def index():
     return jsonify(message="Events API", endpoints=[
+        "GET /api/users",
         "GET /api/events",
         "GET /api/events/<id>",
+        "POST /api/events",
         "POST /api/registrations",
         "GET /api/me/registrations?user_id=<uuid>",
         "GET /api/events/<id>/registrations",
